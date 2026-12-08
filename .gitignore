@@ -17,7 +17,8 @@ build/
 
 # Environment variables
 .env
-.env.*
+.env.local
+.env.*.local
 
 # IDE
 .vscode/
@@ -28,5 +29,13 @@ build/
 .coverage
 htmlcov/
 
+# Type checking / linting
+.mypy_cache/
+.ruff_cache/
+
 # Logs
 *.log
+
+# OS
+.DS_Store
+Thumbs.db
