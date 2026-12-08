@@ -24,6 +24,8 @@ class AcademicAgent:
 
     async def execute(self, task: AgentTask) -> AgentResult:
 
+        
+
         started_at = datetime.now(timezone.utc)
 
         # Validate the target agent

@@ -1,5 +1,4 @@
 import asyncio
-from datetime import datetime, timezone
 
 from app.schemas.task import (
     AgentTask,
@@ -8,6 +7,38 @@ from app.schemas.task import (
     AgentName,
     ResultStatus,
 )
+from datetime import date, datetime, timezone
+
+
+def add_deadline_information(
+    assignment: dict,
+    today: date | None = None,
+) -> dict:
+    """
+    Adds deadline information to an assignment.
+
+    Submission status and deadline status are kept separate.
+    """
+
+    due_date = date.fromisoformat(assignment["due_date"])
+
+    # Use local system date unless a date is supplied for testing.
+    reference_date = today or datetime.now().astimezone().date()
+
+    days_remaining = (due_date - reference_date).days
+
+    if days_remaining < 0:
+        deadline_status = "overdue"
+    elif days_remaining == 0:
+        deadline_status = "due_today"
+    else:
+        deadline_status = "upcoming"
+
+    return {
+        **assignment,
+        "deadline_status": deadline_status,
+        "days_remaining": days_remaining,
+    }
 
 
 class AssignmentAgent:
@@ -23,6 +54,7 @@ class AssignmentAgent:
     """
 
     async def execute(self, task: AgentTask) -> AgentResult:
+            
 
         started_at = datetime.now(timezone.utc)
 
@@ -83,6 +115,10 @@ class AssignmentAgent:
                     "due_date": "2026-12-10",
                     "status": "pending",
                 },
+            ]
+            assignments = [
+                add_deadline_information(assignment)
+                for assignment in assignments
             ]
             await asyncio.sleep(2)
 
