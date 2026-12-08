@@ -30,7 +30,8 @@ async def main():
         action="get_timetable",
         input_data={
             "date": "2026-12-03"
-        }
+        },
+        timeout_seconds=10.0
     )
 
     # 5. Create Assignment task
@@ -40,7 +41,8 @@ async def main():
         action="get_upcoming_assignments",
         input_data={
             "limit": 5
-        }
+        },
+        timeout_seconds=10.0
     )
 
     # 6. Put both tasks into a list
@@ -58,11 +60,36 @@ async def main():
 
     results = await master.execute_concurrent(tasks)
 
+    response = master.aggregate_results(
+        request_id,
+        results
+    )
+
+    print("\nUnified MasterAgentResponse:")
+    print(response)
+
+    print("\nResponse Verification:")
+
+    print("Request ID:", response.request_id)
+    print("Overall Status:", response.status)
+    print("Summary:", response.summary)
+    print("Number of Agent Results:", len(response.results))
+
+    print(
+        "Original AgentResult preserved:",
+        response.results[0] is results[0]
+    )
+
     print("\nInspecting results inside Master Agent:")
 
     master.inspect_results(results)
 
     overall_status = master.calculate_overall_status(results)
+
+    summary = master.build_summary(results)
+
+    print("\nGenerated Summary:")
+    print(summary)
 
     print("\nOverall Request Status:", overall_status)
 
