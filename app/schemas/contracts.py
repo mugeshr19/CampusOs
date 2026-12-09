@@ -1,11 +1,11 @@
 from __future__ import annotations
-from pydantic import model_validator
+
 from datetime import datetime, timezone
 from enum import Enum
 from typing import Any
 from uuid import uuid4
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 def _utc_now() -> datetime:
@@ -77,7 +77,7 @@ class AgentPayload(BaseModel):
 
 
 class AgentResult(BaseModel):
-    """The outcome of one task. Exactly one of payload or error is set."""
+    """The outcome of one task. A success carries a payload; a failure carries an error."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -88,11 +88,6 @@ class AgentResult(BaseModel):
     error: str | None = None
     completed_at: datetime = Field(default_factory=_utc_now)
 
-    @property
-    def succeeded(self) -> bool:
-        return self.status is TaskStatus.SUCCEEDED
-
-
     @model_validator(mode="after")
     def _check_payload_matches_status(self) -> "AgentResult":
         if self.status is TaskStatus.SUCCEEDED and self.payload is None:
@@ -100,3 +95,7 @@ class AgentResult(BaseModel):
         if self.status is TaskStatus.FAILED and not self.error:
             raise ValueError("a failed result must include an error message")
         return self
+
+    @property
+    def succeeded(self) -> bool:
+        return self.status is TaskStatus.SUCCEEDED
