@@ -1,0 +1,5 @@
+id,course_code,title,due_at,status
+A1,CS601,Process scheduling simulation,2026-12-11T23:59:00+05:30,pending
+A2,CS602,ER diagram for library system,2026-12-14T17:00:00+05:30,pending
+A3,CS603,Linear regression from scratch,2026-12-09T20:00:00+05:30,submitted
+A4,CS604,Subnetting exercise set,2026-12-18T23:59:00+05:30,pending
