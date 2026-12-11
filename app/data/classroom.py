@@ -7,7 +7,15 @@ from typing import Any
 from googleapiclient.discovery import Resource, build
 
 from app.data.classroom_auth import get_credentials
-from app.data.models import Assignment, AssignmentStatus, Course, TimetableEntry
+from app.data.models import (
+    Assignment,
+    AssignmentStatus,
+    AttendanceRecord,
+    CalendarCategory,
+    CalendarEvent,
+    Course,
+    TimetableEntry,
+)
 from app.data.postgres import PostgresDataSource
 from app.core.config import settings
 
@@ -97,6 +105,21 @@ class ClassroomDataSource:
 
     async def get_timetable(self, day: date) -> list[TimetableEntry]:
         return await self._timetable.get_timetable(day)
+
+    async def get_attendance(self, course_code: str | None = None) -> list[AttendanceRecord]:
+        return await self._timetable.get_attendance(course_code)
+
+    async def get_calendar(
+        self,
+        *,
+        start: date | None = None,
+        end: date | None = None,
+        category: CalendarCategory | None = None,
+        course_code: str | None = None,
+    ) -> list[CalendarEvent]:
+        return await self._timetable.get_calendar(
+            start=start, end=end, category=category, course_code=course_code
+        )
 
     async def list_assignments(
         self,

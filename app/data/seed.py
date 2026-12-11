@@ -9,13 +9,21 @@ from pathlib import Path
 from pydantic import BaseModel, ValidationError
 
 from app.core.config import settings
-from app.data.models import Assignment, Course, TimetableEntry
+from app.data.models import (
+    Assignment,
+    AttendanceRecord,
+    CalendarEvent,
+    Course,
+    TimetableEntry,
+)
 from app.data.postgres import PostgresDataSource
 
 SEED_MODELS: dict[str, type[BaseModel]] = {
     "courses": Course,
     "timetable": TimetableEntry,
     "assignments": Assignment,
+    "attendance": AttendanceRecord,
+    "calendar": CalendarEvent,
 }
 
 
@@ -48,6 +56,8 @@ async def seed(seed_dir: Path, dsn: str) -> dict[str, int]:
     courses = load_table(seed_dir, "courses")
     timetable = load_table(seed_dir, "timetable")
     assignments = load_table(seed_dir, "assignments")
+    attendance = load_table(seed_dir, "attendance")
+    calendar = load_table(seed_dir, "calendar")
 
     source = PostgresDataSource(dsn)
     await source.connect()
@@ -56,7 +66,8 @@ async def seed(seed_dir: Path, dsn: str) -> dict[str, int]:
         # Replace all seed data in one transaction, so a failure leaves the old data intact.
         async with source.pool.acquire() as conn, conn.transaction():
             await conn.execute(
-                "TRUNCATE assignments, timetable_entries, courses RESTART IDENTITY CASCADE"
+                "TRUNCATE assignments, timetable_entries, attendance, academic_calendar, "
+                "courses RESTART IDENTITY CASCADE"
             )
             await conn.executemany(
                 "INSERT INTO courses (code, name, instructor) VALUES ($1, $2, $3)",
@@ -72,10 +83,28 @@ async def seed(seed_dir: Path, dsn: str) -> dict[str, int]:
                 "VALUES ($1, $2, $3, $4, $5)",
                 [(a.id, a.course_code, a.title, a.due_at, a.status.value) for a in assignments],
             )
+            await conn.executemany(
+                "INSERT INTO attendance (course_code, session_date, status) VALUES ($1, $2, $3)",
+                [(r.course_code, r.session_date, r.status.value) for r in attendance],
+            )
+            await conn.executemany(
+                "INSERT INTO academic_calendar (title, event_date, end_date, category, course_code) "
+                "VALUES ($1, $2, $3, $4, $5)",
+                [
+                    (e.title, e.event_date, e.end_date, e.category.value, e.course_code)
+                    for e in calendar
+                ],
+            )
     finally:
         await source.close()
 
-    return {"courses": len(courses), "timetable": len(timetable), "assignments": len(assignments)}
+    return {
+        "courses": len(courses),
+        "timetable": len(timetable),
+        "assignments": len(assignments),
+        "attendance": len(attendance),
+        "calendar": len(calendar),
+    }
 
 
 def main() -> None:

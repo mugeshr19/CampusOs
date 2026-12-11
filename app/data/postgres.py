@@ -5,7 +5,15 @@ from pathlib import Path
 
 import asyncpg
 
-from app.data.models import Assignment, AssignmentStatus, Course, TimetableEntry
+from app.data.models import (
+    Assignment,
+    AssignmentStatus,
+    AttendanceRecord,
+    CalendarCategory,
+    CalendarEvent,
+    Course,
+    TimetableEntry,
+)
 
 SCHEMA_PATH = Path(__file__).with_name("schema.sql")
 
@@ -78,3 +86,50 @@ class PostgresDataSource:
             *args,
         )
         return [Assignment(**dict(r)) for r in rows]
+
+    async def get_attendance(self, course_code: str | None = None) -> list[AttendanceRecord]:
+        if course_code is None:
+            rows = await self.pool.fetch(
+                "SELECT course_code, session_date, status FROM attendance "
+                "ORDER BY course_code, session_date"
+            )
+        else:
+            rows = await self.pool.fetch(
+                "SELECT course_code, session_date, status FROM attendance "
+                "WHERE course_code = $1 ORDER BY session_date",
+                course_code,
+            )
+        return [AttendanceRecord(**dict(r)) for r in rows]
+
+    async def get_calendar(
+        self,
+        *,
+        start: date | None = None,
+        end: date | None = None,
+        category: CalendarCategory | None = None,
+        course_code: str | None = None,
+    ) -> list[CalendarEvent]:
+        conditions: list[str] = []
+        args: list[object] = []
+
+        # An event overlaps the range if it ends on/after start and begins on/before end.
+        if start is not None:
+            args.append(start)
+            conditions.append(f"COALESCE(end_date, event_date) >= ${len(args)}")
+        if end is not None:
+            args.append(end)
+            conditions.append(f"event_date <= ${len(args)}")
+        if category is not None:
+            args.append(category.value)
+            conditions.append(f"category = ${len(args)}")
+        if course_code is not None:
+            args.append(course_code)
+            conditions.append(f"course_code = ${len(args)}")
+
+        where = f"WHERE {' AND '.join(conditions)}" if conditions else ""
+        rows = await self.pool.fetch(
+            f"SELECT title, event_date, end_date, category, course_code "
+            f"FROM academic_calendar {where} ORDER BY event_date, title",
+            *args,
+        )
+        return [CalendarEvent(**dict(r)) for r in rows]
